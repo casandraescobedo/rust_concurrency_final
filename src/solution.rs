@@ -9,30 +9,67 @@ use crate::engine::Pool;
 
 #[derive(Default)]
 pub(crate) struct Solution {
-    q: VecDeque<WaitingTask>,
+    big: VecDeque<WaitingTask>,
+    small: VecDeque<WaitingTask>,
 }
 
 impl Policy for Solution {
-    fn push(&mut self, j: WaitingTask) {
-        self.q.push_back(j);
+    fn push(&mut self, job: WaitingTask) {
+        if Solution::is_big(&job) {
+            self.big.push_back(job);
+        } else {
+            self.small.push_back(job);
+        }
     }
 
-    fn pop(&mut self, f: Capacity, _t: Duration) -> Option<WaitingTask> {
-        if self.q.is_empty() {
+    fn pop(&mut self, free: Capacity, _now: Duration) -> Option<WaitingTask> {
+        if let Some(job) = self.big.front() {
+            if free.fits(job) {
+                return self.big.pop_front();
+            }
+        }
+
+        let small_fits = match self.small.front() {
+            Some(job) => free.fits(job),
+            None => false,
+        };
+        if !small_fits {
             return None;
         }
-        if f.fits(&self.q[0]) {
-            return self.q.pop_front();
+        if self.room_for_another_big(free) {
+            return None;
         }
-        None
+        self.small.pop_front()
     }
 
     fn len(&self) -> usize {
-        self.q.len()
+        self.big.len() + self.small.len()
     }
 }
 
 impl Solution {
+    fn is_big(job: &WaitingTask) -> bool {
+        job.task.cpu_cost > CPU_BUDGET / NUM_WORKERS as u32
+    }
+
+    fn room_for_another_big(&self, free: Capacity) -> bool {
+        let big_cost = match self.big.front() {
+            Some(job) => job.task.cpu_cost,
+            None => return false,
+        };
+        let small_cost = match self.small.front() {
+            Some(job) => job.task.cpu_cost,
+            None => return false,
+        };
+
+        let used_slots = (NUM_WORKERS - free.slots) as u32;
+        let used_budget = CPU_BUDGET - free.budget;
+        let extra_budget = used_budget.saturating_sub(used_slots * small_cost);
+        let big_running = extra_budget / (big_cost - small_cost);
+
+        (big_running + 1) * big_cost <= CPU_BUDGET
+    }
+
     pub(crate) fn on_dispatch(c: &mut Counters, t: &Task) {
         c.dispatched += 1;
         c.workers_reserved += 1;

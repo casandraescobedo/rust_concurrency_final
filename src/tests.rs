@@ -377,3 +377,66 @@ fn keeps_working_after_a_quiet_pause() {
     assert_eq!(result.counters.completed, 2);
     assert_eq!(result.tasks.len(), 2);
 }
+
+fn waiting(id: u32, cpu_cost: u32) -> WaitingTask {
+    WaitingTask {
+        task: job(id, cpu_cost, 20),
+        arrived_at: Duration::ZERO,
+    }
+}
+
+#[test]
+fn big_job_goes_first_when_it_fits() {
+    let mut policy = Solution::default();
+    policy.push(waiting(1, 10));
+    policy.push(waiting(2, 35));
+    let free = Capacity {
+        slots: NUM_WORKERS,
+        budget: CPU_BUDGET,
+    };
+    assert_eq!(policy.pop(free, Duration::ZERO).unwrap().task.id, 2);
+    assert_eq!(policy.pop(free, Duration::ZERO).unwrap().task.id, 1);
+    assert!(policy.pop(free, Duration::ZERO).is_none());
+}
+
+#[test]
+fn small_job_fills_the_gap_when_two_big_jobs_run() {
+    let mut policy = Solution::default();
+    policy.push(waiting(1, 35));
+    policy.push(waiting(2, 10));
+    let free = Capacity {
+        slots: NUM_WORKERS - 2,
+        budget: CPU_BUDGET - 70,
+    };
+    assert_eq!(policy.pop(free, Duration::ZERO).unwrap().task.id, 2);
+    assert_eq!(policy.len(), 1);
+}
+
+#[test]
+fn small_jobs_wait_so_a_big_job_can_start() {
+    let mut policy = Solution::default();
+    policy.push(waiting(1, 35));
+    policy.push(waiting(2, 10));
+    let free = Capacity {
+        slots: NUM_WORKERS - 7,
+        budget: CPU_BUDGET - 70,
+    };
+    assert!(policy.pop(free, Duration::ZERO).is_none());
+    assert_eq!(policy.len(), 2);
+}
+
+#[test]
+fn jobs_of_the_same_size_keep_their_order() {
+    let mut policy = Solution::default();
+    for id in 1..=3 {
+        policy.push(waiting(id, 10));
+    }
+    let free = Capacity {
+        slots: NUM_WORKERS,
+        budget: CPU_BUDGET,
+    };
+    for id in 1..=3 {
+        assert_eq!(policy.pop(free, Duration::ZERO).unwrap().task.id, id);
+    }
+    assert_eq!(policy.len(), 0);
+}
