@@ -7,8 +7,6 @@ use crate::client::recording::{Counters, TaskRecord};
 use crate::client::workload::{NUM_WORKERS, Task};
 use crate::engine::Pool;
 
-// my job manager!! first come first served, like the line at the store.
-// whoever came first goes first and nobody cuts. thats the fairest so its the best
 #[derive(Default)]
 pub(crate) struct Solution {
     q: VecDeque<WaitingTask>,
@@ -16,7 +14,7 @@ pub(crate) struct Solution {
 
 impl Policy for Solution {
     fn push(&mut self, j: WaitingTask) {
-        self.q.push_back(j); // new jobs go to the back of the line
+        self.q.push_back(j);
     }
 
     fn pop(&mut self, f: Capacity, _t: Duration) -> Option<WaitingTask> {
@@ -26,7 +24,7 @@ impl Policy for Solution {
         if f.fits(&self.q[0]) {
             return self.q.pop_front();
         }
-        None // front job doesnt fit so everybody waits. NO CUTTING
+        None
     }
 
     fn len(&self) -> usize {
@@ -34,10 +32,7 @@ impl Policy for Solution {
     }
 }
 
-// the engine was missing some stuff so i put it all here, way easier to find :)
 impl Solution {
-    // job got sent to a worker so it takes a worker. budget is NOT counted here on purpose!!
-    // the job is just sitting in the channel so why would it use budget. see on_start
     pub(crate) fn on_dispatch(c: &mut Counters, _t: &Task) {
         c.workers_reserved += 1;
         c.dispatched += 1;
@@ -46,7 +41,6 @@ impl Solution {
         }
     }
 
-    // ok NOW the job is actually running so NOW it uses budget. zero wasted budget
     pub(crate) fn on_start(c: &mut Counters, t: &Task) {
         c.started += 1;
         c.cpu_reserved += t.cpu_cost;
@@ -55,8 +49,6 @@ impl Solution {
         }
     }
 
-    // how many workers and how much budget are free. the min(100) is just so it cant
-    // go negative, it never goes over 100 anyway bc the manager checks first lol
     pub(crate) fn free_cap(c: &Counters) -> Capacity {
         Capacity {
             slots: NUM_WORKERS - c.workers_reserved,
@@ -64,23 +56,23 @@ impl Solution {
         }
     }
 
-    // e = nothing waiting, z = producer is done.
-    // ALSO stop when every job that came in is finished. jobs come nonstop so that
-    // means we are done. this way it never gets stuck at the end!!
     pub(crate) fn should_stop(c: &Counters, e: bool, z: bool) -> bool {
         let d = c.completed > 0 && c.completed == c.arrived;
         e && (z || d)
     }
 
-    // every worker grabs the next job and runs it. while let is shorter than a loop
-    // and the lock is only held for like a nanosecond while it grabs the job
     pub(crate) fn run_worker(
         w: usize,
         rx: Arc<Mutex<mpsc::Receiver<WaitingTask>>>,
         p: Arc<Pool>,
     ) -> Vec<TaskRecord> {
         let mut v = Vec::new();
-        while let Ok(x) = rx.lock().unwrap().recv() {
+        loop {
+            let next = rx.lock().unwrap().recv();
+            let x = match next {
+                Ok(x) => x,
+                Err(_) => break,
+            };
             let t = x.task;
             let a = p.start_task(w, &t);
             t.run();

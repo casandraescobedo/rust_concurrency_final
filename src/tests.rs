@@ -260,7 +260,6 @@ fn random_durations_are_whole_milliseconds_at_least_one_and_average_the_mean() {
     );
 }
 
-// my test!! 50 jobs all at once and it passes every single time
 #[test]
 fn burst() {
     let r = run_tasks(tasks(50, 10), Duration::ZERO);
@@ -307,5 +306,34 @@ fn compare_solution_with_baseline() {
         "Same {} jobs | baseline {baseline:.3} s | solution {candidate:.3} s | time saved {:+.2}%",
         workload.tasks.len(),
         100.0 * (baseline - candidate) / baseline
+    );
+}
+
+fn job(id: u32, cpu_cost: u32, duration_ms: u64) -> Task {
+    let kind = if cpu_cost > 10 {
+        TaskKind::Cpu
+    } else {
+        TaskKind::Io
+    };
+    Task {
+        id,
+        kind,
+        duration_ms,
+        cpu_cost,
+    }
+}
+
+#[test]
+fn workers_really_run_at_the_same_time() {
+    let mut list = VecDeque::new();
+    for id in 1..=8 {
+        list.push_back(job(id, 10, 100));
+    }
+    let result = run_tasks(list, Duration::ZERO);
+    assert_eq!(result.counters.completed, 8);
+    assert!(
+        result.makespan() < Duration::from_millis(400),
+        "8 jobs of 100 ms took {:?}",
+        result.makespan()
     );
 }
