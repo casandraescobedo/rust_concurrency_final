@@ -369,3 +369,11 @@ fn budget_stays_under_limit_with_mixed_burst() {
         assert!(sample.counters.cpu_reserved <= CPU_BUDGET);
     }
 }
+
+#[test]
+fn keeps_working_after_a_quiet_pause() {
+    let arrival_times = vec![Duration::ZERO, Duration::from_millis(300)];
+    let result = run_tasks_at(tasks(2, 10), arrival_times);
+    assert_eq!(result.counters.completed, 2);
+    assert_eq!(result.tasks.len(), 2);
+}

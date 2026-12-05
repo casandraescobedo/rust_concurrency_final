@@ -56,9 +56,8 @@ impl Solution {
         }
     }
 
-    pub(crate) fn should_stop(c: &Counters, e: bool, z: bool) -> bool {
-        let d = c.completed > 0 && c.completed == c.arrived;
-        e && (z || d)
+    pub(crate) fn should_stop(_c: &Counters, nothing_waiting: bool, arrivals_closed: bool) -> bool {
+        nothing_waiting && arrivals_closed
     }
 
     pub(crate) fn run_worker(
