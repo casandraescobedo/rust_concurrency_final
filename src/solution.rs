@@ -4,7 +4,7 @@ use std::time::Duration;
 
 use crate::client::policy::{Capacity, Policy, WaitingTask};
 use crate::client::recording::{Counters, TaskRecord};
-use crate::client::workload::{NUM_WORKERS, Task};
+use crate::client::workload::{CPU_BUDGET, NUM_WORKERS, Task};
 use crate::engine::Pool;
 
 #[derive(Default)]
@@ -33,26 +33,26 @@ impl Policy for Solution {
 }
 
 impl Solution {
-    pub(crate) fn on_dispatch(c: &mut Counters, _t: &Task) {
-        c.workers_reserved += 1;
+    pub(crate) fn on_dispatch(c: &mut Counters, t: &Task) {
         c.dispatched += 1;
+        c.workers_reserved += 1;
+        c.cpu_reserved += t.cpu_cost;
         if c.workers_reserved > c.peak_workers {
             c.peak_workers = c.workers_reserved;
         }
-    }
-
-    pub(crate) fn on_start(c: &mut Counters, t: &Task) {
-        c.started += 1;
-        c.cpu_reserved += t.cpu_cost;
         if c.cpu_reserved > c.peak_cpu {
             c.peak_cpu = c.cpu_reserved;
         }
     }
 
+    pub(crate) fn on_start(c: &mut Counters, _t: &Task) {
+        c.started += 1;
+    }
+
     pub(crate) fn free_cap(c: &Counters) -> Capacity {
         Capacity {
             slots: NUM_WORKERS - c.workers_reserved,
-            budget: 100 - c.cpu_reserved.min(100),
+            budget: CPU_BUDGET - c.cpu_reserved,
         }
     }
 

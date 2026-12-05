@@ -337,3 +337,35 @@ fn workers_really_run_at_the_same_time() {
         result.makespan()
     );
 }
+
+fn most_budget_running(report: &RunReport) -> u32 {
+    let mut most = 0;
+    for a in &report.tasks {
+        let mut total = 0;
+        for b in &report.tasks {
+            if b.start <= a.start && a.start < b.finish {
+                total += b.cpu_cost;
+            }
+        }
+        if total > most {
+            most = total;
+        }
+    }
+    most
+}
+
+#[test]
+fn budget_stays_under_limit_with_mixed_burst() {
+    let mut list = VecDeque::new();
+    for id in 1..=40 {
+        let cost = if id % 3 == 0 { 35 } else { 10 };
+        list.push_back(job(id, cost, 30));
+    }
+    let result = run_tasks(list, Duration::ZERO);
+    assert_eq!(result.counters.completed, 40);
+    assert!(result.counters.peak_cpu <= CPU_BUDGET);
+    assert!(most_budget_running(&result) <= CPU_BUDGET);
+    for sample in &result.samples {
+        assert!(sample.counters.cpu_reserved <= CPU_BUDGET);
+    }
+}
