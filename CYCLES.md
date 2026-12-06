@@ -81,6 +81,6 @@ For speed, we both tried running the longest jobs first and it didn't help eithe
 
 Jayden Rosillo did the lock first like me, then the budget and should_stop together. His fixes for the 3 bugs were basically the same as mine. For speed, he changed pop to pick the first job in the line that fits instead of only checking the front, and got a 1.68% improvement. That's a good simple fix, but it can make the cost 35 jobs wait a long time because the small jobs keep taking the budget. That's the problem I tried to fix by holding the small jobs when a big job needs room. Jaime also tried first fit and his was actually slower than Baseline, so the results kind of jump around since the jobs are random every run. Jayden added 2 tests and I added 7, but we both tested the workers running at the same time and the new pop.
 
-## What I learned
+## Step 4 What I learned
 
 All three of us found the same 3 bugs, but we went in different orders and made different choices for speed. I struggled a bit because I am still a beginner trying Rust, so every run made it a bit time consuming. The biggest thing I noticed is that the jobs are random every run, so one run doesn't really prove something is faster. You have to run it a few times to know the actual value. Also I did have a bit of difficulty forking the github file because I accidentally tried to commit to the original file. I decided to run it on VScode so it could help me commit to my own repository.
