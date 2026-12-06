@@ -1,3 +1,7 @@
+# Step 0
+
+The first thing that felt off was the README. It says "it works!!" and that everything finished on their laptop, but right under that there's a list of people complaining, only 1 worker running even though there are 8 threads, the budget going over 100 even though the manager checks the budget first, and jobs stopping after a pause. Each excuse kind of made sense but not really. Like if it spawns 8 workers, why would it feel like only 1 is running? They even said "if there was a real bug it would crash or fail tests right??" which made me think the tests just weren't catching it. Also first come first served being "obviously the fastest" didn't sound right to me. So the problem I wanted to look closer at was the program finishes, but is it actually following the rules, and is it actually fast?
+
 # Step 1
 
 Basically this project is a job manager. Jobs show up over time and the manager has to send them to workers to get done. There are 1000 jobs, 8 workers and a budget of 100. Each job needs 1 worker and some of the budget while it's running. There are 2 kinds of jobs. Io jobs are about 70% of them and cost 10. Cpu jobs are about 30% and cost 35. Each job takes around 200 ms on average and a new one shows up about every 20 ms.
